@@ -40,6 +40,18 @@ _references = ['Bepler2018']
 _logo = "topaz_logo.jpeg"
 
 
+def pytorchCudaFor(cudaVersion):
+    """The pytorch-cuda that PyTorch 2.3.1 is built for, for a machine's CUDA: 11.8 for CUDA 11, 12.1 for CUDA 12
+    or newer. Asking for the machine's own version (e.g. 12.4, only built from PyTorch 2.4) left conda the CPU build
+    as the only one, and the installation failed. pytorch-cuda brings its own CUDA runtime: the GPU driver is what
+    must be new enough."""
+    try:
+        major = int(str(cudaVersion).split(".")[0])
+    except (TypeError, ValueError):
+        return "11.8"
+    return "11.8" if major < 12 else "12.1"
+
+
 class Plugin(pwem.Plugin):
     _supportedVersions = VERSIONS
     _url = "https://github.com/scipion-em/scipion-em-topaz"
@@ -95,8 +107,8 @@ class Plugin(pwem.Plugin):
         # Activate the new environment
         installationCmd += 'conda activate %s &&' % ENV_NAME
 
-        cudaVersion = cls.getVersionFromPath(pwem.Config.CUDA_LIB, pattern="cuda",
-                                             default="11.6")
+        cudaVersion = pytorchCudaFor(cls.getVersionFromPath(pwem.Config.CUDA_LIB, pattern="cuda",
+                                                            default="11.6"))
 
         # Install a compatible CUDA-enabled PyTorch stack. Restrict channels
         # so user-level Conda configuration cannot replace it with a CPU build.

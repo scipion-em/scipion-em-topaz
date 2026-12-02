@@ -68,3 +68,27 @@ class TestTopazInstallationRegression(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTopazPytorchCuda(unittest.TestCase):
+    """PyTorch 2.3.1 only exists for CUDA 11.8 and 12.1: a machine's CUDA 12.4 must ask for 12.1, else conda
+    installs the CPU build and the installation fails (seen on Ubuntu 24.04 with CUDA 12.4)."""
+
+    def testMachineCudaMapsToABuiltOne(self):
+        from topaz import pytorchCudaFor
+
+        self.assertEqual(pytorchCudaFor("11.4"), "11.8")
+        self.assertEqual(pytorchCudaFor("11.8"), "11.8")
+        self.assertEqual(pytorchCudaFor("12.4"), "12.1")
+        self.assertEqual(pytorchCudaFor("13.0"), "12.1")
+        self.assertEqual(pytorchCudaFor(None), "11.8")
+
+    def testCuda124InstallsTheCuda121Build(self):
+        env = _InstallEnv()
+        with patch.object(Plugin, "getCondaActivationCmd", return_value='eval "$(conda shell.bash hook)" && '), \
+                patch.object(Plugin, "getVersionFromPath", return_value="12.4"), \
+                patch.object(Plugin, "getDependencies", return_value=["wget"]):
+            Plugin.addTopazPackage(env, "0.3.7", default=True)
+        command = env.packages[0][1]["commands"][0][0]
+        self.assertIn("pytorch-cuda=12.1", command)
+        self.assertNotIn("pytorch-cuda=12.4", command)
