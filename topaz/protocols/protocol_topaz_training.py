@@ -36,6 +36,7 @@ from pwem.protocols import ProtParticlePicking
 from pwem.emlib.image import ImageHandler
 
 from topaz.protocols.protocol_base import ProtTopazBase
+from topaz.protocols.protocol_streaming_base import TopazStreamingBase
 from topaz import convert, Plugin
 from topaz.convert import (CsvMicrographList, CsvCoordinateList, micId2MicName)
 from topaz.objects import TopazModel
@@ -53,7 +54,7 @@ PARTICLES_TEST_TXT = 'particles_test.txt'
 PARTICLES_TRAIN_TXT = 'particles_train.txt'
 
 
-class TopazProtTraining(ProtParticlePicking, ProtTopazBase):
+class TopazProtTraining(TopazStreamingBase, ProtParticlePicking, ProtTopazBase):
   """
       Trains a Topaz particle-picking model from annotated cryo-EM
   micrographs, producing a reusable model that can later be applied to

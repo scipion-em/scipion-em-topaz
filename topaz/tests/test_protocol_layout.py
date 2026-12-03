@@ -30,3 +30,8 @@ class TestProtocolLayout(unittest.TestCase):
             for method in ("_defineParams", "_insertAllSteps"):
                 self.assertTrue(hasattr(protocol, method), "%s lacks %s" % (protocol.__name__, method))
         self.assertIn(TopazStreamingBase, protocols.TopazProtPicking.__mro__)
+
+    def testTrainingHasTheStreamingHelpersItCalls(self):
+        # Training's convertInputStep calls _streamingMustStop while it waits for coordinates: without
+        # TopazStreamingBase it failed with "'TopazProtTraining' object has no attribute '_streamingMustStop'".
+        self.assertIn(TopazStreamingBase, protocols.TopazProtTraining.__mro__)
