@@ -35,9 +35,21 @@ import pyworkflow as pw
 from .constants import *
 
 
-__version__ = '3.1.2'
+__version__ = '3.2.0'
 _references = ['Bepler2018']
 _logo = "topaz_logo.jpeg"
+
+
+def pytorchCudaFor(cudaVersion):
+    """The pytorch-cuda that PyTorch 2.3.1 is built for, for a machine's CUDA: 11.8 for CUDA 11, 12.1 for CUDA 12
+    or newer. Asking for the machine's own version (e.g. 12.4, only built from PyTorch 2.4) left conda the CPU build
+    as the only one, and the installation failed. pytorch-cuda brings its own CUDA runtime: the GPU driver is what
+    must be new enough."""
+    try:
+        major = int(str(cudaVersion).split(".")[0])
+    except (TypeError, ValueError):
+        return "11.8"
+    return "11.8" if major < 12 else "12.1"
 
 
 class Plugin(pwem.Plugin):
@@ -95,13 +107,25 @@ class Plugin(pwem.Plugin):
         # Activate the new environment
         installationCmd += 'conda activate %s &&' % ENV_NAME
 
-        cudaVersion = cls.getVersionFromPath(pwem.Config.CUDA_LIB, pattern="cuda",
-                                             default="11.6")
+        cudaVersion = pytorchCudaFor(cls.getVersionFromPath(pwem.Config.CUDA_LIB, pattern="cuda",
+                                                            default="11.6"))
 
-        # toolkitVersion = "10.2" if cudaVersion.major == 10 else "11.3"
-        # Install downloaded code
-        installationCmd += 'conda install -y topaz=%s fsspec pytorch-cuda=%s '\
-                           '-c tbepler -c  pytorch -c nvidia&&' % (version, cudaVersion)
+        # Install a compatible CUDA-enabled PyTorch stack. Restrict channels
+        # so user-level Conda configuration cannot replace it with a CPU build.
+        installationCmd += (
+            'conda install -y --override-channels --strict-channel-priority '
+            'topaz=%s fsspec pytorch==2.3.1 torchvision==0.18.1 '
+            "pytorch-cuda=%s 'mkl<2024.1' 'setuptools<81' "
+            '-c pytorch -c nvidia -c tbepler -c defaults &&'
+            % (version, cudaVersion)
+        )
+
+        # Do not mark the package as installed until the runtime is usable.
+        installationCmd += (
+            'python -c "import torch, torchvision; '
+            'assert torch.version.cuda is not None" &&'
+        )
+        installationCmd += 'topaz --help >/dev/null &&'
 
         # Flag installation finished
         installationCmd += 'touch %s' % TOPAZ_INSTALLED
